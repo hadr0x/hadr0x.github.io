@@ -5,6 +5,7 @@
 //   [FTP 56%]    56% dell'FTP dell'ultimo test, arrotondato al watt
 //   [LTHR 90%]   [FCMAX 94%]   [PESO]   lo stesso per gli altri parametri
 //   [FASE]       la fase in corso dell'isometria lunga (dalla tabella "Fase")
+//   [BLOCCO]     la seduta dura di bici del mese (da "blocchi": si alternano un ciclo di 4 settimane ciascuno)
 (function () {
   'use strict';
 
@@ -13,7 +14,7 @@
   var LABEL = { fly: 'weekend volo performance', dz: 'weekend in DZ a lavorare' };
   var DAYS = ['lunedì', 'martedì', 'mercoledì', 'giovedì', 'venerdì', 'sabato', 'domenica'];
   var KIND = { duro: 'k-duro', forte: 'k-forte', facile: 'k-facile', volo: 'k-volo' };
-  var TOKEN = /\[(FTP|LTHR|FCMAX|PESO|FASE)(?:\s+([\d.,]+)\s*%)?\]/gi;
+  var TOKEN = /\[(FTP|LTHR|FCMAX|PESO|FASE|BLOCCO)(?:\s+([\d.,]+)\s*%)?\]/gi;
   var DAY_MS = 864e5;
 
   var data = null;
@@ -105,17 +106,27 @@
     var t = tests();
     var last = t.length ? parseDate(t[t.length - 1].data) : today();
     var start = parseDate(data.inizio) || last;
-    var w = Math.max(0, Math.floor(daysBetween(anchor(last), today()) / 7)) + 1; // settimana del ciclo, da 1
+    // Il ciclo parte dal lunedì dopo l'ultimo test, ma mai prima di "inizio" (data di partenza della scheda)
+    var base = anchor(last);
+    if (start > base) base = start;
+    var days = daysBetween(base, today());
+    var pre = days < 0; // prima della partenza
+    var w = pre ? 0 : Math.floor(days / 7) + 1; // settimana del ciclo, da 1
     var blocchi = t.filter(function (x) { var d = parseDate(x.data); return d && d > start; }).length;
-    var carico = 3 * blocchi + Math.min(w, 3); // settimane di carico fatte, scarichi esclusi
+    var carico = pre ? 1 : 3 * blocchi + Math.min(w, 3); // settimane di carico fatte, scarichi esclusi
     var fase = Math.min(6, Math.ceil(carico / 2));
+    var bl = data.blocchi || [];
     return {
+      blocco: bl.length ? bl[blocchi % bl.length] : null,
+      bloccoNext: bl.length ? bl[(blocchi + 1) % bl.length] : null,
       week: w,
+      pre: pre,
+      partenza: base,
       deload: w === 4,
       late: w > 4,
       fase: fase,
       ultimo: last,
-      prossimo: addDays(anchor(last), 27)
+      prossimo: addDays(base, 27)
     };
   }
 
@@ -125,7 +136,7 @@
       s.moduli.forEach(function (m) {
         m.tabelle.forEach(function (tab) {
           if (/^fase$/i.test(tab.colonne[0] || '')) {
-            tab.righe.forEach(function (r) { if (r.c && String(r.c[0]) === String(n)) found = { tab: tab, row: r }; });
+            tab.righe.forEach(function (r) { if (!found && r.c && String(r.c[0]) === String(n)) found = { tab: tab, row: r }; });
           }
         });
       });
@@ -142,6 +153,10 @@
   // ------------------------------------------------------------- formule nei testi
   function resolve(id, pct) {
     id = id.toUpperCase();
+    if (id === 'BLOCCO') {
+      var b = cycle().blocco;
+      return { text: b ? b.nome : '?', title: 'Seduta dura di bici di questo ciclo' };
+    }
     if (id === 'FASE') {
       var c = cycle();
       return { text: phaseText(c.fase), title: c.deload ? 'Settimana di scarico: ripeti questa fase' : 'Fase in corso' };
@@ -262,9 +277,11 @@
     }
     var cyc = el('span', 'sk-cycle-wrap');
     cyc.appendChild(bar);
-    cyc.appendChild(document.createTextNode(c.late ? 'test in ritardo'
+    cyc.appendChild(document.createTextNode(c.pre ? 'parte ' + fmtDate(c.partenza, true)
+      : c.late ? 'test in ritardo'
       : 'settimana ' + c.week + ' di 4 · ' + (c.deload ? 'scarico' : 'carico')));
     fact('Ciclo', cyc);
+    if (c.blocco) fact('Blocco bici', c.blocco.nome + (c.bloccoNext && c.bloccoNext !== c.blocco ? ' · poi ' + c.bloccoNext.nome : ''));
     fact('Isometria lunga', (c.deload ? 'scarico: ripeti ' : '') + phaseText(c.fase));
     var dd = daysBetween(t, c.prossimo);
     fact('Prossimo test', c.late || dd < 0 ? 'adesso: sei oltre le 4 settimane'
@@ -348,6 +365,12 @@
     head.appendChild(bind(el('h3'), function () { return mod.nome; }, function (t) { mod.nome = t; }));
     var day = bind(el('span', 'sk-day'), function () { return mod.giorno || ''; }, function (t) { mod.giorno = t; });
     if (!mod.giorno && !editing) day.hidden = true;
+    var cb = cycle();
+    if (cb.blocco && (data.blocchi || []).some(function (b) { return b.modulo === mod.tag; })) {
+      var now = cb.blocco.modulo === mod.tag;
+      head.appendChild(el('span', 'sk-blk' + (now ? ' is-now' : ''), now ? 'blocco in corso' : 'prossimo blocco'));
+      if (now) card.classList.add('is-block-now');
+    }
     head.appendChild(day);
     card.appendChild(head);
 
@@ -391,6 +414,82 @@
     return add;
   }
 
+  // ------------------------------------------------------------- figure esercizi
+  // Disegni schematici, scelti con "fig" su una riga della tabella (es. "fig": "flight-hold").
+  // Arancio = carico esterno (cavo, gravità: fa la parte dell'aria in volo). Blu = dove spingi tu.
+  function arrow(x1, y1, x2, y2, cls) {
+    var a = Math.atan2(y2 - y1, x2 - x1), h = 6;
+    var p1 = (x2 - h * Math.cos(a - 0.45)).toFixed(1) + ',' + (y2 - h * Math.sin(a - 0.45)).toFixed(1);
+    var p2 = (x2 - h * Math.cos(a + 0.45)).toFixed(1) + ',' + (y2 - h * Math.sin(a + 0.45)).toFixed(1);
+    return '<g class="' + cls + '"><line x1="' + x1 + '" y1="' + y1 + '" x2="' + x2 + '" y2="' + y2 + '"/>' +
+      '<polyline points="' + p1 + ' ' + x2 + ',' + y2 + ' ' + p2 + '"/></g>';
+  }
+  function txt(x, y, t, anchor) {
+    return '<text class="f-txt" x="' + x + '" y="' + y + '" text-anchor="' + (anchor || 'middle') + '">' + t + '</text>';
+  }
+
+  var FIGS = {
+    'wing-hold': {
+      box: '0 0 300 150',
+      cap: 'Vista dall’alto. Di spalle al cavo, braccia a T: il cavo tira le mani indietro, tu le tieni avanti con petto e spalle basse.',
+      svg: function () {
+        return '<rect class="f-gear" x="132" y="8" width="36" height="14" rx="3"/>' + txt(176, 19, 'cavo / elastico', 'start') +
+          '<line class="f-band" x1="150" y1="22" x2="44" y2="88"/><line class="f-band" x1="150" y1="22" x2="256" y2="88"/>' +
+          '<rect class="f-body" x="116" y="80" width="68" height="20" rx="10"/>' +
+          '<circle class="f-body f-head" cx="150" cy="92" r="10"/>' +
+          '<line class="f-body" x1="118" y1="90" x2="48" y2="90"/><line class="f-body" x1="182" y1="90" x2="252" y2="90"/>' +
+          '<circle class="f-fill" cx="44" cy="90" r="5"/><circle class="f-fill" cx="256" cy="90" r="5"/>' +
+          arrow(70, 80, 84, 64, 'f-load') + arrow(230, 80, 216, 64, 'f-load') +
+          arrow(44, 102, 44, 126, 'f-push') + arrow(256, 102, 256, 126, 'f-push') +
+          txt(44, 142, 'tieni') + txt(256, 142, 'tieni') + txt(150, 136, 'sguardo avanti');
+      }
+    },
+    'flight-hold': {
+      box: '0 0 330 150',
+      cap: 'La posizione di volo capovolta: la gravità spinge braccia e gambe come l’aria in volo. Lombare a terra, ginocchia bloccate, punte tese.',
+      svg: function () {
+        return txt(78, 14, 'di lato') +
+          '<line class="f-ground" x1="6" y1="118" x2="150" y2="118"/>' +
+          '<circle class="f-body" cx="20" cy="100" r="8"/>' +
+          '<path class="f-body" d="M28 104 Q 52 117 84 117 L 146 106"/>' +
+          arrow(40, 68, 40, 94, 'f-load') + arrow(124, 74, 124, 100, 'f-load') + txt(82, 60, 'gravità = aria') +
+          txt(82, 136, 'lombare a terra') +
+          '<line class="f-sep" x1="168" y1="14" x2="168" y2="140"/>' +
+          txt(250, 14, 'dall’alto') +
+          '<circle class="f-body" cx="250" cy="34" r="9"/>' +
+          '<rect class="f-body" x="236" y="45" width="28" height="44" rx="10"/>' +
+          '<line class="f-body" x1="237" y1="54" x2="188" y2="54"/><line class="f-body" x1="263" y1="54" x2="312" y2="54"/>' +
+          '<rect class="f-fill" x="180" y="49" width="9" height="10" rx="2"/><rect class="f-fill" x="311" y="49" width="9" height="10" rx="2"/>' +
+          '<line class="f-body" x1="243" y1="88" x2="214" y2="134"/><line class="f-body" x1="257" y1="88" x2="286" y2="134"/>' +
+          '<line class="f-band" x1="217" y1="129" x2="283" y2="129"/>' +
+          arrow(210, 118, 196, 114, 'f-push') + arrow(290, 118, 304, 114, 'f-push') + txt(250, 146, 'elastico: apri le gambe');
+      }
+    },
+    'arch-hold': {
+      box: '0 0 300 120',
+      cap: 'Prono, petto e gambe staccati da terra, glutei stretti. Allena il lato opposto al de-arch: bastano 2 serie.',
+      svg: function () {
+        return '<line class="f-ground" x1="10" y1="98" x2="290" y2="98"/>' +
+          '<circle class="f-body" cx="44" cy="62" r="9"/>' +
+          '<path class="f-body" d="M52 70 Q 140 128 226 80"/>' +
+          '<line class="f-body" x1="226" y1="80" x2="278" y2="60"/>' +
+          arrow(40, 44, 40, 26, 'f-push') + arrow(256, 52, 256, 34, 'f-push') +
+          txt(150, 30, 'petto e gambe su, sguardo a terra');
+      }
+    }
+  };
+
+  function figure(id) {
+    var f = FIGS[id];
+    if (!f) return null;
+    var fig = el('figure', 'sk-fig');
+    var holder = el('div', 'sk-fig-art');
+    holder.innerHTML = '<svg viewBox="' + f.box + '" role="img" aria-label="' + f.cap.replace(/"/g, '') + '">' + f.svg() + '</svg>';
+    fig.appendChild(holder);
+    fig.appendChild(el('figcaption', null, f.cap));
+    return fig;
+  }
+
   // Tabelle a due colonne (esercizio → dose): lista leggibile anche su telefono
   function renderList(tab) {
     var box = el('div', 'sk-list');
@@ -408,6 +507,8 @@
           dose.title = 'Cambia col tipo di weekend';
         }
         item.appendChild(dose);
+        var fig = row.fig ? figure(row.fig) : null;
+        if (fig) { item.classList.add('has-fig'); item.appendChild(fig); }
       }
       if (editing) item.appendChild(delButton(tab, ri));
       box.appendChild(item);

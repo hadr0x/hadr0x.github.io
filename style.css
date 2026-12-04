@@ -562,3 +562,27 @@ html { scroll-padding-top: 64px; scroll-behavior: smooth; }
   .scroll { overflow: visible; border: none; }
   .sk-calc { border: none; }
 }
+
+/* ------------------------------------------------------------- figure esercizi */
+.sk-item.has-fig { flex-wrap: wrap; }
+.sk-fig { flex: 1 1 100%; margin: 6px 0 2px; display: grid; grid-template-columns: minmax(0, 300px) minmax(0, 1fr); gap: 8px 16px; align-items: center; }
+.sk-fig-art { background: var(--page); border: 1px solid var(--grid); border-radius: 10px; padding: 6px; }
+.sk-fig svg { display: block; width: 100%; height: auto; }
+.sk-fig figcaption { font-size: 12.5px; color: var(--ink-2); line-height: 1.45; }
+.sk-fig .f-body { fill: none; stroke: var(--ink); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.sk-fig .f-fill { fill: var(--ink); stroke: none; }
+.sk-fig .f-gear { fill: var(--grid); stroke: var(--axis); stroke-width: 1.5; }
+.sk-fig .f-ground, .sk-fig .f-sep { stroke: var(--axis); stroke-width: 1.5; }
+.sk-fig .f-sep { stroke-dasharray: 3 4; }
+.sk-fig .f-band { stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 5 4; }
+.sk-fig .f-load line, .sk-fig .f-load polyline { stroke: var(--s2); stroke-width: 2.2; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.sk-fig .f-push line, .sk-fig .f-push polyline { stroke: var(--accent); stroke-width: 2.2; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.sk-fig .f-txt { fill: var(--ink-2); font-size: 11px; font-family: inherit; }
+@media (max-width: 560px) { .sk-fig { grid-template-columns: 1fr; } }
+@media print { .sk-fig { break-inside: avoid; } }
+.sk-fig .f-head { fill: var(--page); }
+
+/* ------------------------------------------------------------- blocchi bici */
+.sk-blk { font-size: 11px; font-weight: 700; letter-spacing: .04em; padding: 2px 8px; border-radius: 999px; color: var(--ink-2); border: 1px dashed var(--axis); }
+.sk-blk.is-now { color: #fff; background: var(--accent); border-color: var(--accent); }
+.sk-module.is-block-now { box-shadow: inset 0 0 0 2px var(--accent); }

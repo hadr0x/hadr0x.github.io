@@ -6,9 +6,10 @@
 <title>Analisi Flare</title>
 <meta name="description" content="Analisi del flare da file GPS FlySight di tuta alare, direttamente nel browser.">
 <!-- il numero di versione evita che il browser usi un flare.js vecchio con la pagina nuova -->
-<link rel="stylesheet" href="style.css?v=20261119b">
-<script src="flysight-ble.js?v=20261119b" defer></script>
-<script src="flare.js?v=20261119b" defer></script>
+<link rel="stylesheet" href="style.css?v=20261218">
+<script src="flysight-ble.js?v=20261218" defer></script>
+<script src="flare-polar.js?v=20261218" defer></script>
+<script src="flare.js?v=20261218" defer></script>
 </head>
 <body>
 <main>
@@ -87,9 +88,6 @@
         arrivavano a 15–17 °/s. Da 45° all'orizzontale prenditi almeno 5 secondi.</dd>
       <dt>Picco di carico</dt>
       <dd>Il momento di massima pressione. Deve cadere vicino all'orizzonte (entro 12° di picchiata), non prima.</dd>
-      <dt>g +1 s</dt>
-      <dd>Il carico un secondo dopo l'orizzonte. Se scende sotto 1,6 g hai mollato all'orizzonte e la salita resta
-        piatta: continua a ruotare per circa 2 secondi.</dd>
       <dt>Salita max</dt>
       <dd>L'angolo di salita più ripido dopo l'orizzonte. Con la CR+ i flare migliori arrivano a 20–25°.</dd>
       <dt>Guadagno</dt>
@@ -98,12 +96,16 @@
       <dd>Senza aria tutta la velocità persa tra l'orizzontale e l'apice diventerebbe quota: (V orizz.² − V apice²) / 2g.
         L'efficienza è il guadagno vero diviso questo ideale; il resto se lo prende la resistenza. Nei flare buoni
         è intorno al 28%; sotto il 22% hai volato troppo in piano.</dd>
-      <dt>V apice</dt>
-      <dd>La velocità in cima alla salita: sotto 100 km/h attenzione, sotto 90 sei vicino allo stallo.</dd>
       <dt>L/D massimo</dt>
       <dd>Il rapporto più alto tra portanza e resistenza tra la V max e l'apice, ricavato dall'accelerazione: la parte
         opposta alla velocità è la resistenza, quella perpendicolare la portanza. Il vento costante non cambia
         l'accelerazione ma sposta un po' la direzione della velocità, quindi leggilo come tendenza.</dd>
+      <dt>Drag polar</dt>
+      <dd>kl e kd sono portanza e resistenza divise per V², per unità di massa (×10⁻⁴ 1/m), riportate alla densità
+        dell'aria a 2036 m: si confrontano salti a quote e giorni diversi. Velocità lisciate su 2,2 s (Savitzky-Golay).
+        Le rette tratteggiate sono a L/D costante: nei flare buoni la curva sale lungo L/D 2,5–3; uno strappo scappa
+        verso destra (tanto kd) a L/D 1,5 mentre la velocità è ancora alta. kl dipende da tuta e massa, l'L/D no.
+        Accanto, portanza e freno in g nel tempo: passando sopra uno dei due grafici vedi lo stesso istante nell'altro.</dd>
       <dt>Bluetooth</dt>
       <dd>Con un FlySight 2 col firmware ufficiale aggiornato puoi scaricare i salti senza cavo: serve Chrome o Edge
         (computer e Android) oppure Bluefy su iPhone. La prima volta metti il FlySight in accoppiamento con un doppio clic
@@ -116,7 +118,36 @@
     </dl>
   </details>
 
-  <footer>Analisi fatta con <code>flare.js</code>, tutta nel browser: i file non vengono caricati da nessuna parte.</footer>
+  <section class="card guide" aria-labelledby="guide-title">
+    <h2 id="guide-title">Il flare buono: fasi e g</h2>
+    <p class="meta">Dai flare buoni di Tomic (CR, +99 m) e Luca Sala (Vampire R, +136 m), 18/12/26. I g sono la portanza
+      totale diviso il peso, con lisciatura di 2,2 s: i picchi risultano 0,1–0,2 g più bassi che in FlySight Viewer.
+      Vento non corretto. Le fasi hanno gli stessi colori della drag polar.</p>
+    <div class="scroll">
+      <table class="guide-table">
+        <thead>
+          <tr><th scope="col">Fase</th><th scope="col">Cosa fare</th><th scope="col">Portanza</th>
+            <th scope="col">Freno (resistenza)</th><th scope="col">L/D</th></tr>
+        </thead>
+        <tbody>
+          <tr class="pp0"><th scope="row">Picchiata</th>
+            <td>50–55°, finché la velocità non cresce più (Tomic 379, Sala 399 km/h)</td>
+            <td>1,1–1,3 g, solo per tenere la linea</td><td>~0,7–0,8 g</td><td>1,5–1,7</td></tr>
+          <tr class="pp1"><th scope="row">45°→25°</th>
+            <td>rotazione lenta 5–8 °/s, ~3 s</td>
+            <td>sale piano da ~1,5 a ~2,4 g (carico a 250 km/h ≤ 1,8)</td><td>≤ 1 g</td><td>sale a 2,5–2,7</td></tr>
+          <tr class="pp2"><th scope="row">25°→0°</th>
+            <td>rampa continua, ~2 s; 45°→0° in 4,5–6,5 s</td>
+            <td>picco 2,7–2,9 g tra 10° e 0°</td><td>~1 g (Alex 1,25)</td><td>2,7</td></tr>
+          <tr class="pp3"><th scope="row">Dopo l'orizzonte</th>
+            <td>tenere l'ala carica; salita 30–39°, apice dopo 6–8 s a 65–85 km/h</td>
+            <td>cala da sola con la velocità: +1 s ~2,3 g, +2 s ~1,8–1,9, +3 s ~1,2–1,5</td><td>scende</td><td>resta 2,5–3</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <footer>Analisi fatta con <code>flare.js</code> e <code>flare-polar.js</code>, tutta nel browser: i file non vengono caricati da nessuna parte.</footer>
 </main>
 </body>
 </html>

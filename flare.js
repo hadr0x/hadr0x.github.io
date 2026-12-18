@@ -120,7 +120,7 @@ function buildTrack(points) {
     aD.push(drag);
     aL.push(Math.sqrt(Math.max(0, ax * ax + ay * ay + az * az - drag * drag)));
   }
-  return { t0, t, hz, alt, vh, vd, vt, gam: gam.map((g) => (g * 180) / Math.PI), n, E, dist, aL, aD };
+  return { t0, t, hz, alt, vn, ve, vh, vd, vt, gam: gam.map((g) => (g * 180) / Math.PI), n, E, dist, aL, aD };
 }
 
 // punti di un flare su cui misurare l'L/D: da V max all'apice, solo dove la resistenza è misurabile
@@ -262,6 +262,7 @@ function measure(tr, lv, lo, hi, ground) {
     rot1: t45 != null && t25 != null ? 20 / (t25 - t45) : null,
     rot2: t25 != null ? 25 / (tl - t25) : null,
     t45: t45 != null ? tl - t45 : null,
+    t45abs: t45, t25abs: t25,
     ideal, drag: ideal - gain, eff: ideal > 5 ? (gain / ideal) * 100 : null,
     ldMax: ldMax(tr, { ipk, top }),
   };
@@ -369,9 +370,7 @@ const PHASES = [
         : f.peakAngle > 0 ? `a ${nf(f.peakAngle)}° di picchiata` : `a ${nf(-f.peakAngle)}° di salita`}` },
   ] },
   { name: "Salita", cls: "ph-climb", rows: [
-    { label: "Carico 1 s dopo l'orizzontale", text: (f) => (f.n1 == null ? "–" : `${nf(f.n1, 1)} g`), value: (f) => f.n1, best: "max" },
     { label: "Salita max", text: (f) => `${nf(f.climb)}°`, value: (f) => f.climb, best: "max" },
-    { label: "V apice", text: (f) => `${nf(f.vApex)} km/h` },
     { label: "Guadagno", text: (f) => `${signed(f.gain)} m`, value: (f) => f.gain, best: "max", key: true },
     { label: "Efficienza della salita", text: (f) => (f.eff == null ? "–" : `${nf(f.eff)}%`), value: (f) => f.eff, best: "max" },
     { label: "L/D massimo", text: (f) => nf(f.ldMax, 2), value: (f) => f.ldMax, best: "max" },
@@ -450,6 +449,12 @@ function render(results) {
     }
   }
   for (const r of results) root.append(fileCard(r));
+  // drag polar di tutti i flare trovati
+  const multi = results.length > 1;
+  const flares = results.flatMap((r) => (r.flares || []).map((f, i) => ({
+    r, f, label: multi ? `${shortName(r.name)} · F${i + 1}` : `Flare ${i + 1}`,
+  })));
+  if (flares.length && window.FlarePolar) root.append(FlarePolar.card(flares));
 }
 
 function fileCard(r) {

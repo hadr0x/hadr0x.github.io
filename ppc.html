@@ -6,6 +6,7 @@
 <title>Gare PPC</title>
 <meta name="description" content="Time, Distance e Speed della Performance Competition (PPC) da file FlySight, con il vento in quota, direttamente nel browser.">
 <link rel="stylesheet" href="style.css">
+<script src="ppc-polar.js" defer></script>
 <script src="ppc.js" defer></script>
 </head>
 <body>
@@ -103,6 +104,11 @@
       </div>
     </section>
 
+    <section class="card" id="polar-card" hidden>
+      <h3>Polare</h3>
+      <div id="polar"></div>
+    </section>
+
     <section class="card" id="lane-card" hidden>
       <h3>Traiettoria e corsia</h3>
       <p class="hint">Vista dall'alto con la corsia in orizzontale: si vola da sinistra verso il Ground Reference Point.
@@ -156,6 +162,11 @@
       <dt>Dati GPS validi</dt>
       <dd>Regola FAI 5.7.4: dal punto dei 9 s fino a 20 m sotto il Bottom ogni punto deve avere SEP sotto i 10 m,
         altrimenti in gara si ha diritto a un rejump.</dd>
+      <dt>Polare</dt>
+      <dd>Ogni punto è la velocità che terresti in volo stabile con la posizione di quell'istante (da portanza e resistenza
+        misurate dal GPS), dal punto dei 9 s al Bottom e senza virate. La curva è la polare stimata da quei punti; sopra è
+        segnato l'ottimo della prova scelta: sink minimo per Time, efficienza massima per Distance, velocità orizzontale
+        massima per Speed. Serve il vento per avere la polare vera rispetto all'aria.</dd>
       <dt>Rispetto all'aria</dt>
       <dd>Distance e Speed tolto il vento del modello alla quota in cui eri. Il risultato ufficiale resta quello rispetto al suolo:
         questi valori servono a capire quanto ti ha aiutato o frenato il vento.</dd>

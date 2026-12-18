@@ -481,6 +481,7 @@ function renderAll() {
   compute(j);
   renderSettings();
   renderResults(j);
+  renderPolar(j);
   renderPlan(j);
   renderWind(j);
 }
@@ -598,6 +599,21 @@ function laneBlock(j, r) {
     `al massimo ${Math.abs(w.d).toFixed(0)} m dal centro, ${side} (${where}). ` +
     (L.out > 0 ? `Sono ${Math.round(L.out)} m oltre il bordo.` : "Sei rimasto dentro la corsia.")));
   return box;
+}
+
+// ------------------------------------------------------------------ polare
+
+function renderPolar(j) {
+  const card = $("#polar-card");
+  card.hidden = !(j.res && window.PpcPolar);
+  if (card.hidden) return;
+  const w = j.windCache[settings.model];
+  PpcPolar.render($("#polar"), {
+    pts: j.pts, hz: j.hz, start: j.start, win: j.win, res: j.res, air: j.air,
+    top: settings.top, bottom: settings.bottom, ground: j.ground,
+    mode: settings.mode, modeLabel: MODES[settings.mode].label,
+    wind: w ? (h) => windAt(w.profile, h) : null,
+  });
 }
 
 // ------------------------------------------------------- traiettoria e corsia
@@ -766,6 +782,7 @@ function renderWind(j) {
       if (token !== windToken || j !== current) return;
       computeAir(j);
       renderResults(j);
+      renderPolar(j);
       renderWind(j);
     }).catch((e) => {
       if (token !== windToken || j !== current) return;
